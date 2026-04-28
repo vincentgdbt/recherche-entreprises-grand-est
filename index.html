@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recherche entreprises — Grand Est</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --card:#fff; --ink:#111827; --muted:#6b7280;
+    --line:#e5e7eb; --accent:#1d4ed8; --accent-soft:#eff6ff;
+    --good:#065f46; --warn:#92400e; --bad:#991b1b;
+    --chip:#f3f4f6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+  header{padding:20px 24px;border-bottom:1px solid var(--line);background:#fff}
+  header h1{margin:0 0 4px;font-size:18px;font-weight:600}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  main{display:grid;grid-template-columns:340px 1fr;gap:0;min-height:calc(100vh - 70px)}
+  aside{padding:16px 20px;border-right:1px solid var(--line);background:#fff;overflow-y:auto;max-height:calc(100vh - 70px)}
+  section.results{padding:16px 20px;overflow-y:auto;max-height:calc(100vh - 70px)}
+  .group{margin-bottom:14px}
+  .group h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+  label.field{display:block;margin-bottom:8px;font-size:12px;color:#374151}
+  label.field span{display:block;margin-bottom:3px}
+  input[type=text],input[type=number],select{
+    width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff
+  }
+  input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .checks{display:flex;flex-wrap:wrap;gap:6px}
+  .checks label{display:inline-flex;align-items:center;gap:4px;background:var(--chip);padding:4px 8px;border-radius:999px;font-size:12px;cursor:pointer;border:1px solid transparent}
+  .checks label.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .checks input{display:none}
+  button.primary{
+    width:100%;padding:9px;border:none;border-radius:6px;background:var(--accent);color:#fff;
+    font-weight:600;cursor:pointer;font-size:13px
+  }
+  button.primary:hover{background:#1e40af}
+  button.ghost{padding:6px 10px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;font-size:12px}
+  button.ghost:hover{background:#f9fafb}
+  .meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--muted);font-size:12px}
+  .meta .actions{display:flex;gap:6px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:8px;
+    padding:14px 16px;margin-bottom:10px
+  }
+  .card h2{margin:0 0 4px;font-size:15px;font-weight:600}
+  .card .siren{color:var(--muted);font-size:12px;margin-bottom:8px;font-family:ui-monospace,SF Mono,monospace}
+  .badges{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+  .badge{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--chip);color:#374151}
+  .badge.cat{background:#ecfeff;color:#155e75}
+  .badge.eff{background:#f5f3ff;color:#5b21b6}
+  .badge.dep{background:#fef3c7;color:#92400e}
+  .badge.naf{background:#f0fdf4;color:#166534}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px;margin-top:6px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0}
+  .links{margin-top:8px;display:flex;gap:10px;font-size:12px}
+  .links a{color:var(--accent);text-decoration:none}
+  .links a:hover{text-decoration:underline}
+  .empty,.loader,.error{padding:30px;text-align:center;color:var(--muted)}
+  .error{color:var(--bad)}
+  .pager{display:flex;justify-content:center;gap:8px;margin:14px 0;align-items:center}
+  .pager span{font-size:12px;color:var(--muted)}
+  details{margin:8px 0;font-size:12px}
+  details summary{cursor:pointer;color:var(--muted)}
+  .hint{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4}
+  code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Recherche entreprises — Grand Est</h1>
+  <p>Source&nbsp;: <code>recherche-entreprises.api.gouv.fr</code> (dataservice référencé sur data.gouv.fr, basé sur SIRENE/INSEE).</p>
+</header>
+
+<main>
+<aside>
+  <form id="f" autocomplete="off">
+
+    <div class="group">
+      <h3>Recherche libre</h3>
+      <label class="field">
+        <input type="text" name="q" placeholder="Nom, dirigeant, marque, SIREN…">
+      </label>
+    </div>
+
+    <div class="group">
+      <h3>Localisation</h3>
+      <label class="field">
+        <span>Périmètre</span>
+        <select name="scope">
+          <option value="region">Région Grand Est entière</option>
+          <option value="dep">Un département du Grand Est</option>
+          <option value="cp">Code postal</option>
+          <option value="commune">Code INSEE commune</option>
+        </select>
+      </label>
+      <label class="field" id="dep-field" style="display:none">
+        <span>Département</span>
+        <select name="departement">
+          <option value="08">08 — Ardennes</option>
+          <option value="10">10 — Aube</option>
+          <option value="51">51 — Marne</option>
+          <option value="52">52 — Haute-Marne</option>
+          <option value="54">54 — Meurthe-et-Moselle</option>
+          <option value="55">55 — Meuse</option>
+          <option value="57">57 — Moselle</option>
+          <option value="67">67 — Bas-Rhin</option>
+          <option value="68">68 — Haut-Rhin</option>
+          <option value="88">88 — Vosges</option>
+        </select>
+      </label>
+      <label class="field" id="cp-field" style="display:none">
+        <span>Code postal</span>
+        <input type="text" name="code_postal" placeholder="ex. 67000">
+      </label>
+      <label class="field" id="commune-field" style="display:none">
+        <span>Code INSEE commune</span>
+        <input type="text" name="code_commune" placeholder="ex. 67482 (Strasbourg)">
+      </label>
+      <label class="field">
+        <input type="checkbox" name="include_etabs" checked>
+        Inclure les établissements (sinon&nbsp;: siège social uniquement)
+        <div class="hint">
+          <b>Coché</b>&nbsp;: pagination rapide ; retient l'entreprise dès qu'<b>au moins un établissement</b> est dans la zone.<br>
+          <b>Décoché</b>&nbsp;: l'API n'a pas de filtre natif "siège", donc le tool <b>scanne plusieurs pages</b> et filtre côté client. Plus lent. Conseil&nbsp;: ajoute un filtre (catégorie, effectif, NAF…) pour cibler.
+        </div>
+      </label>
+    </div>
+
+    <div class="group">
+      <h3>Catégorie d'entreprise (INSEE)</h3>
+      <div class="checks" id="cat-chips">
+        <label><input type="checkbox" name="cat" value="PME"><span>PME</span></label>
+        <label><input type="checkbox" name="cat" value="ETI"><span>ETI</span></label>
+        <label><input type="checkbox" name="cat" value="GE"><span>GE</span></label>
+      </div>
+      <div class="hint">Classification officielle (croisement effectif + CA + bilan). TPE n'est pas une catégorie INSEE&nbsp;: pour cibler des TPE, utiliser les tranches d'effectifs ci-dessous (≤ 9 salariés).</div>
+    </div>
+
+    <div class="group">
+      <h3>Tranches d'effectifs (codes INSEE)</h3>
+      <div class="checks" id="eff-chips">
+        <label><input type="checkbox" name="eff" value="NN,00"><span>0 (TPE non employeur)</span></label>
+        <label><input type="checkbox" name="eff" value="01,02,03"><span>1–9 (TPE)</span></label>
+        <label><input type="checkbox" name="eff" value="11,12"><span>10–49 (PME &lt; 50)</span></label>
+        <label><input type="checkbox" name="eff" value="21,22,31"><span>50–249 (PME 50+)</span></label>
+        <label><input type="checkbox" name="eff" value="32,41,42,51"><span>250–4 999 (ETI)</span></label>
+        <label><input type="checkbox" name="eff" value="52,53"><span>5 000+ (GE)</span></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Chiffre d'affaires (€)</h3>
+      <div class="row2">
+        <label class="field"><span>Min</span><input type="number" name="ca_min" min="0" step="1000" placeholder="ex. 1000000"></label>
+        <label class="field"><span>Max</span><input type="number" name="ca_max" min="0" step="1000" placeholder="ex. 50000000"></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Résultat net (€) — proxy rentabilité</h3>
+      <div class="row2">
+        <label class="field"><span>Min</span><input type="number" name="rn_min" step="1000" placeholder="ex. 0 (profitable)"></label>
+        <label class="field"><span>Max</span><input type="number" name="rn_max" step="1000" placeholder="ex. 5000000"></label>
+      </div>
+      <div class="hint">Astuce&nbsp;: <code>Min = 0</code> ne garde que les entreprises rentables sur le dernier exercice publié.</div>
+    </div>
+
+    <div class="group">
+      <h3>Statut</h3>
+      <label class="field">
+        <select name="etat">
+          <option value="A">Actives uniquement</option>
+          <option value="">Toutes (actives + cessées)</option>
+          <option value="C">Cessées uniquement</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="group">
+      <button type="submit" class="primary">Rechercher</button>
+      <div style="margin-top:8px"><button type="button" class="ghost" id="reset">Réinitialiser</button></div>
+    </div>
+  </form>
+</aside>
+
+<section class="results">
+  <div class="meta">
+    <div id="summary">Définissez vos critères puis cliquez « Rechercher ».</div>
+    <div class="actions">
+      <label style="font-size:12px;color:var(--muted)">Trier par&nbsp;:
+        <select id="sort" style="padding:5px 7px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff;margin-left:4px">
+          <option value="default">Ordre API</option>
+          <option value="ca_desc">CA décroissant</option>
+          <option value="ca_asc">CA croissant</option>
+          <option value="rn_desc">Résultat net décroissant</option>
+          <option value="rn_asc">Résultat net croissant</option>
+          <option value="eff_desc">Effectifs décroissants</option>
+          <option value="eff_asc">Effectifs croissants</option>
+        </select>
+      </label>
+      <button class="ghost" id="csv" disabled>Export CSV</button>
+    </div>
+  </div>
+  <div id="out"></div>
+  <div class="pager" id="pager" hidden></div>
+</section>
+</main>
+
+<script>
+const API = "https://recherche-entreprises.api.gouv.fr/search";
+const DEPS_GE = ["08","10","51","52","54","55","57","67","68","88"];
+const EFF_LABELS = {
+  "NN":"non employeur","00":"0 sal.","01":"1–2","02":"3–5","03":"6–9",
+  "11":"10–19","12":"20–49","21":"50–99","22":"100–199","31":"200–249",
+  "32":"250–499","41":"500–999","42":"1 000–1 999","51":"2 000–4 999",
+  "52":"5 000–9 999","53":"10 000+"
+};
+// Effectif ordinal : milieu de tranche, pour tri quantitatif
+const EFF_ORDINAL = {
+  "NN":0,"00":0,"01":1.5,"02":4,"03":7.5,
+  "11":14.5,"12":34.5,"21":74.5,"22":149.5,"31":224.5,
+  "32":374.5,"41":749.5,"42":1499.5,"51":3499.5,"52":7499.5,"53":15000
+};
+const F = document.getElementById('f');
+const out = document.getElementById('out');
+const pager = document.getElementById('pager');
+const summary = document.getElementById('summary');
+const csvBtn = document.getElementById('csv');
+let lastResults = [], lastQS = "", lastTotal = 0, lastPage = 1, lastPerPage = 25;
+// État du scan en mode "siège uniquement"
+let siegeScan = null; // { qsBase, locParams, cursor, scanned, matches, totalApiResults, totalApiPages }
+const SCAN_BATCH_PAGES = 10;     // pages API par "scan" (10 × 25 = 250 entreprises)
+const SCAN_HARD_CAP_PAGES = 200; // safety total
+
+// Toggle chips visual
+F.addEventListener('change', e => {
+  if(e.target.type==='checkbox' && e.target.parentElement.parentElement.classList.contains('checks')){
+    e.target.parentElement.classList.toggle('on', e.target.checked);
+  }
+  if(e.target.name==='scope') updateScope();
+});
+function updateScope(){
+  const v = F.scope.value;
+  document.getElementById('dep-field').style.display = v==='dep'?'':'none';
+  document.getElementById('cp-field').style.display  = v==='cp' ?'':'none';
+  document.getElementById('commune-field').style.display = v==='commune'?'':'none';
+}
+
+document.getElementById('reset').onclick = () => {
+  F.reset();
+  document.querySelectorAll('.checks label.on').forEach(l=>l.classList.remove('on'));
+  updateScope();
+};
+
+F.addEventListener('submit', e => { e.preventDefault(); search(1); });
+
+function buildQS(page){
+  const fd = new FormData(F);
+  const p = new URLSearchParams();
+  const q = (fd.get('q')||'').trim(); if(q) p.set('q', q);
+
+  // Localisation — toujours scoper Grand Est
+  const scope = fd.get('scope');
+  const matchEtabs = F.include_etabs.checked;
+  const locParams = {};
+  if(scope==='region'){
+    locParams.region = "44";
+  } else if(scope==='dep'){
+    locParams.departement = fd.get('departement');
+  } else if(scope==='cp'){
+    const cp = (fd.get('code_postal')||'').trim();
+    if(cp){ locParams.code_postal = cp; }
+    else { locParams.region = "44"; }
+  } else if(scope==='commune'){
+    const cc = (fd.get('code_commune')||'').trim();
+    if(cc){ locParams.code_commune = cc; }
+    else { locParams.region = "44"; }
+  }
+  // L'API filtre toujours sur "siège OU établissement". On filtrera ensuite
+  // côté client en mode "siège uniquement" via plusieurs pages scannées.
+  for(const [k,v] of Object.entries(locParams)){
+    p.set(k, v);
+  }
+
+  // Catégorie d'entreprise
+  const cats = [...F.querySelectorAll('input[name=cat]:checked')].map(c=>c.value);
+  if(cats.length) p.set('categorie_entreprise', cats.join(','));
+
+  // Tranches d'effectifs
+  const effs = [...F.querySelectorAll('input[name=eff]:checked')].map(c=>c.value).join(',');
+  if(effs) p.set('tranche_effectif_salarie', effs);
+
+  // CA / résultat net
+  for(const [field,key] of [['ca_min','ca_min'],['ca_max','ca_max'],['rn_min','resultat_net_min'],['rn_max','resultat_net_max']]){
+    const v = (fd.get(field)||'').trim();
+    if(v!=='') p.set(key, v);
+  }
+
+  // Etat administratif
+  const etat = fd.get('etat');
+  if(etat) p.set('etat_administratif', etat);
+
+  // Pagination — réponse par défaut (complète : contient déjà siege + matching_etablissements)
+  p.set('page', page);
+  p.set('per_page', '25');
+
+  return { qs: p.toString(), siegeOnly: !matchEtabs, locParams };
+}
+
+async function search(page){
+  const {qs, siegeOnly, locParams} = buildQS(page);
+  out.innerHTML = '<div class="loader">Recherche en cours…</div>';
+  pager.hidden = true; csvBtn.disabled = true;
+  if(siegeOnly){
+    // Mode "siège uniquement" — on scanne plusieurs pages API et on filtre côté client.
+    // Le 'page' du formulaire est ignoré : on repart toujours de la page API 1.
+    const qsBase = stripPagination(qs);
+    siegeScan = { qsBase, locParams, cursor:1, scanned:0, matches:[], totalApiResults:0, totalApiPages:0 };
+    await scanSiege(SCAN_BATCH_PAGES);
+    return;
+  }
+  // Mode standard : pagination serveur classique
+  try{
+    const r = await fetch(API + '?' + qs);
+    if(!r.ok){
+      out.innerHTML = `<div class="error">Erreur API ${r.status} — ${await r.text()}</div>`;
+      return;
+    }
+    const j = await r.json();
+    lastResults = j.results || [];
+    lastQS = qs;
+    lastTotal = j.total_results || 0;
+    lastPage = j.page || 1;
+    lastPerPage = j.per_page || 25;
+    render(lastResults, j);
+  }catch(err){
+    out.innerHTML = `<div class="error">Erreur réseau : ${err.message}</div>`;
+  }
+}
+
+function stripPagination(qs){
+  const p = new URLSearchParams(qs);
+  p.delete('page'); p.delete('per_page');
+  return p.toString();
+}
+
+async function scanSiege(maxPagesThisRun){
+  if(!siegeScan) return;
+  const startPage = siegeScan.cursor;
+  const endPage = Math.min(startPage + maxPagesThisRun - 1, SCAN_HARD_CAP_PAGES);
+  try{
+    for(let p = startPage; p <= endPage; p++){
+      summary.innerHTML = `Scan en cours… page API ${p} · ${siegeScan.matches.length} siège(s) trouvé(s) sur ${siegeScan.scanned} entreprise(s) analysée(s)`;
+      // rendu progressif
+      if(siegeScan.matches.length){
+        out.innerHTML = sortList(siegeScan.matches, currentSort()).map(card).join('');
+      } else {
+        out.innerHTML = '<div class="loader">Analyse en cours…</div>';
+      }
+      const url = `${API}?${siegeScan.qsBase}&page=${p}&per_page=25`;
+      const r = await fetch(url);
+      if(r.status === 429){
+        // rate limit : on patiente puis on ressaie une fois
+        await new Promise(res => setTimeout(res, 1500));
+        const r2 = await fetch(url);
+        if(!r2.ok){
+          out.innerHTML = `<div class="error">Rate limit API. Réessayez dans quelques secondes.</div>`;
+          renderSiege(); return;
+        }
+        var j = await r2.json();
+      } else if(!r.ok){
+        out.innerHTML = `<div class="error">Erreur API ${r.status} — ${await r.text()}</div>`;
+        return;
+      } else {
+        var j = await r.json();
+      }
+      // courtoisie : respecter ~7 req/s max (≥150ms)
+      await new Promise(res => setTimeout(res, 200));
+      siegeScan.totalApiResults = j.total_results || 0;
+      siegeScan.totalApiPages = j.total_pages || 0;
+      for(const e of (j.results || [])){
+        if(matchSiege(e, siegeScan.locParams)) siegeScan.matches.push(e);
+        siegeScan.scanned++;
+      }
+      siegeScan.cursor = p + 1;
+      if(p >= siegeScan.totalApiPages) break;
+    }
+  }catch(err){
+    out.innerHTML = `<div class="error">Erreur réseau : ${err.message}</div>`;
+    return;
+  }
+  renderSiege();
+}
+
+function renderSiege(){
+  lastResults = siegeScan.matches;
+  if(!siegeScan.matches.length){
+    out.innerHTML = `<div class="empty">
+      Aucun siège trouvé après analyse de <b>${siegeScan.scanned}</b> entreprise(s) (sur <b>${siegeScan.totalApiResults.toLocaleString('fr-FR')}</b> matchant la zone).<br><br>
+      L'API renvoie d'abord les structures avec le plus d'établissements — souvent des chaînes nationales basées hors Grand Est.<br>
+      <b>Conseils&nbsp;:</b> ajoutez un filtre (catégorie, effectif, NAF, mot-clé), ciblez un département, ou cliquez sur « scanner plus » pour creuser.
+    </div>`;
+    summary.innerHTML = `0 siège trouvé sur ${siegeScan.scanned} analysé(s)`;
+  } else {
+    const sortMode = currentSort();
+    const sorted = sortList(siegeScan.matches, sortMode);
+    out.innerHTML = sorted.map(card).join('');
+    csvBtn.disabled = false;
+    summary.innerHTML = `<b>${siegeScan.matches.length}</b> siège(s) en zone trouvé(s) sur <b>${siegeScan.scanned}</b> entreprise(s) analysée(s) (sur ${siegeScan.totalApiResults.toLocaleString('fr-FR')} au total).${sortMode==='default'?'':` <i style="color:var(--muted)">(tri actif)</i>`}`;
+  }
+  // bouton "scanner plus"
+  const remaining = (siegeScan.totalApiPages || 0) - (siegeScan.cursor - 1);
+  pager.hidden = false;
+  if(remaining > 0 && siegeScan.cursor <= SCAN_HARD_CAP_PAGES){
+    pager.innerHTML = `
+      <span>${remaining * 25} entreprises restantes à scanner</span>
+      <button class="ghost" id="scanmore">Scanner ${SCAN_BATCH_PAGES * 25} de plus</button>
+    `;
+    document.getElementById('scanmore').onclick = () => scanSiege(SCAN_BATCH_PAGES);
+  } else {
+    pager.innerHTML = `<span>Scan terminé.</span>`;
+  }
+}
+
+function lastFinances(e){
+  if(!e.finances) return null;
+  const ks = Object.keys(e.finances);
+  if(!ks.length) return null;
+  const y = ks.sort().pop();
+  return { year: y, ...e.finances[y] };
+}
+function getCA(e){ const f = lastFinances(e); return f && f.ca!=null ? Number(f.ca) : null; }
+function getRN(e){ const f = lastFinances(e); return f && f.resultat_net!=null ? Number(f.resultat_net) : null; }
+function getEff(e){ const code = e.tranche_effectif_salarie; return EFF_ORDINAL[code] ?? null; }
+
+function sortList(list, mode){
+  if(!mode || mode==='default') return list;
+  const [field, dir] = mode.split('_'); // ca|rn|eff , asc|desc
+  const getter = field==='ca' ? getCA : field==='rn' ? getRN : getEff;
+  const sign = dir==='asc' ? 1 : -1;
+  // Toujours pousser les valeurs nulles à la fin (tri quel que soit le sens)
+  return [...list].sort((a,b) => {
+    const va = getter(a), vb = getter(b);
+    if(va==null && vb==null) return 0;
+    if(va==null) return 1;
+    if(vb==null) return -1;
+    return (va - vb) * sign;
+  });
+}
+
+function currentSort(){ return document.getElementById('sort').value; }
+
+function matchSiege(e, lp){
+  if(!e.siege) return false;
+  if(lp.region && e.siege.region !== lp.region) return false;
+  if(lp.departement && e.siege.departement !== lp.departement) return false;
+  if(lp.code_postal && e.siege.code_postal !== lp.code_postal) return false;
+  if(lp.code_commune && e.siege.commune !== lp.code_commune) return false;
+  return true;
+}
+
+function fmtMoney(n){
+  if(n==null||n==='') return '—';
+  const x = Number(n);
+  if(!isFinite(x)) return '—';
+  return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(x);
+}
+function fmtAddr(s){
+  if(!s) return '—';
+  const a = s.geo_adresse || s.adresse;
+  if(!a || a==='[NON-DIFFUSIBLE]') return s.libelle_commune ? `${s.libelle_commune} (${s.code_postal||s.departement||''})` : '—';
+  return a;
+}
+
+function render(list, j){
+  if(!list.length){
+    out.innerHTML = '<div class="empty">Aucun résultat. Essayez d\'élargir les critères.</div>';
+    summary.textContent = '0 résultat';
+    return;
+  }
+  const sortMode = currentSort();
+  const sorted = sortList(list, sortMode);
+  const sortNote = sortMode==='default' ? '' : ` <i style="color:var(--muted)">(tri appliqué à la page courante)</i>`;
+  summary.innerHTML = `<b>${j.total_results.toLocaleString('fr-FR')}</b> entreprise(s) — page ${j.page}/${j.total_pages}${sortNote}`;
+  out.innerHTML = sorted.map(card).join('');
+  csvBtn.disabled = false;
+  renderPager(j);
+}
+
+function card(e){
+  const s = e.siege || {};
+  const eff = EFF_LABELS[e.tranche_effectif_salarie] || '—';
+  const dep = s.departement || '—';
+  const naf = e.activite_principale || '—';
+  const finances = e.finances && Object.keys(e.finances).length
+    ? Object.entries(e.finances).sort((a,b)=>b[0]-a[0])[0] // (year, {ca,resultat_net})
+    : null;
+  const ca = finances ? finances[1].ca : null;
+  const rn = finances ? finances[1].resultat_net : null;
+  const fyear = finances ? finances[0] : null;
+  return `<div class="card">
+    <h2>${escape(e.nom_complet || e.nom_raison_sociale || 'Sans nom')}</h2>
+    <div class="siren">SIREN ${e.siren} · ${e.nature_juridique||''} · créée le ${e.date_creation||'—'}</div>
+    <div class="badges">
+      ${e.categorie_entreprise ? `<span class="badge cat">${e.categorie_entreprise}${e.annee_categorie_entreprise?` (${e.annee_categorie_entreprise})`:''}</span>` : ''}
+      <span class="badge eff">${eff}${e.annee_tranche_effectif_salarie?` (${e.annee_tranche_effectif_salarie})`:''}</span>
+      <span class="badge dep">Dép. ${dep}</span>
+      <span class="badge naf">NAF ${naf}</span>
+      ${e.etat_administratif==='C'?'<span class="badge" style="background:#fee2e2;color:#991b1b">Cessée</span>':''}
+    </div>
+    <dl class="kv">
+      <dt>Adresse siège</dt><dd>${escape(fmtAddr(s))}</dd>
+      ${ca!=null?`<dt>CA ${fyear}</dt><dd>${fmtMoney(ca)}</dd>`:''}
+      ${rn!=null?`<dt>Résultat net ${fyear}</dt><dd>${fmtMoney(rn)} ${rn>=0?'<span style="color:var(--good)">▲</span>':'<span style="color:var(--bad)">▼</span>'}</dd>`:''}
+      <dt>Établissements</dt><dd>${e.nombre_etablissements_ouverts||0} ouverts / ${e.nombre_etablissements||0} total</dd>
+    </dl>
+    <div class="links">
+      <a href="https://annuaire-entreprises.data.gouv.fr/entreprise/${e.siren}" target="_blank" rel="noopener">Annuaire entreprises ↗</a>
+      <a href="https://www.pappers.fr/entreprise/${e.siren}" target="_blank" rel="noopener">Pappers ↗</a>
+      <a href="https://recherche-entreprises.api.gouv.fr/search?q=${encodeURIComponent(e.siren)}" target="_blank" rel="noopener">JSON brut ↗</a>
+    </div>
+  </div>`;
+}
+
+function escape(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function renderPager(j){
+  const max = Math.min(j.total_pages, 400); // l'API plafonne à 10000 résultats
+  pager.hidden = false;
+  pager.innerHTML = `
+    <button class="ghost" ${j.page<=1?'disabled':''} data-p="${j.page-1}">← Précédent</button>
+    <span>Page ${j.page} / ${max}</span>
+    <button class="ghost" ${j.page>=max?'disabled':''} data-p="${j.page+1}">Suivant →</button>
+  `;
+  pager.querySelectorAll('button[data-p]').forEach(b=>{
+    b.onclick = () => search(parseInt(b.dataset.p,10));
+  });
+}
+
+csvBtn.onclick = () => {
+  if(!lastResults.length) return;
+  const cols = ['siren','nom_complet','categorie_entreprise','tranche_effectif','annee_eff','naf','dep','commune','code_postal','adresse','ca','resultat_net','annee_finances','etat','annuaire_url'];
+  const rows = lastResults.map(e=>{
+    const s = e.siege||{};
+    const f = e.finances && Object.keys(e.finances).length ? Object.entries(e.finances).sort((a,b)=>b[0]-a[0])[0] : null;
+    return [
+      e.siren, e.nom_complet, e.categorie_entreprise||'',
+      EFF_LABELS[e.tranche_effectif_salarie]||'', e.annee_tranche_effectif_salarie||'',
+      e.activite_principale||'', s.departement||'', s.libelle_commune||'',
+      s.code_postal||'', fmtAddr(s),
+      f?f[1].ca:'', f?f[1].resultat_net:'', f?f[0]:'',
+      e.etat_administratif||'', `https://annuaire-entreprises.data.gouv.fr/entreprise/${e.siren}`
+    ];
+  });
+  const csv = [cols, ...rows].map(r =>
+    r.map(v => `"${String(v??'').replace(/"/g,'""')}"`).join(',')
+  ).join('\n');
+  const blob = new Blob(["﻿"+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `entreprises_grand_est_p${lastPage}.csv`;
+  a.click();
+};
+
+// Tri à la volée — re-render sans refaire d'appel API
+document.getElementById('sort').addEventListener('change', () => {
+  if(!lastResults.length) return;
+  if(siegeScan && siegeScan.matches.length){
+    renderSiege();
+  } else {
+    out.innerHTML = sortList(lastResults, currentSort()).map(card).join('');
+  }
+});
+
+updateScope();
+</script>
+</body>
+</html>
